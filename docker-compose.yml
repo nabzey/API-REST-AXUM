@@ -1,0 +1,43 @@
+# DÉVELOPPEMENT : lance PostgreSQL dans Docker (et optionnellement l'API Axum).
+# Lancement de la base seule : docker compose up -d postgres
+# Lancement complet (avec Dockerfile) : docker compose up --build
+# Les variables sont lues dans le fichier .env à la racine.
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: auth_postgres
+    # Port publié en local (55432 car 5432-5434 sont déjà utilisés sur ta machine)
+    ports:
+      - "55432:5432"
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d auth_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Décommentez ce service une fois un Dockerfile ajouté à la racine du projet :
+  # api:
+  #   build:
+  #     context: .
+  #   container_name: apprentissage_axum_api
+  #   environment:
+  #     DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/auth_db
+  #     JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant}
+  #     RUST_LOG: ${RUST_LOG:-debug}
+  #   ports:
+  #     - "3000:3000"
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   restart: unless-stopped
+
+volumes:
+  pg_data:
