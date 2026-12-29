@@ -1,6 +1,6 @@
-# Axum Framework et API d’authentification
+# framework_axum
 
-Ce dépôt contient le crate Rust `framework_axum` et deux applications d’exemple. Le crate fournit le serveur, la configuration et les erreurs HTTP. Swagger est activé par défaut et peut être retiré avec `default-features = false`. Une architecture d’authentification complète est disponible en activant la feature `auth`.
+Base réutilisable pour construire des API avec Axum. Le crate fournit le serveur, la configuration et les erreurs HTTP. Swagger est activé par défaut et peut être retiré avec `default-features = false`. Une architecture d’authentification PostgreSQL, Argon2 et JWT est disponible avec la feature `auth`.
 
 ## Utiliser comme bibliothèque
 
@@ -8,7 +8,7 @@ Ajouter le crate au projet, puis composer son routeur Axum :
 
 ```toml
 [dependencies]
-framework_axum = { path = "../framework_axum" }
+framework_axum = "0.1"
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 ```
@@ -25,6 +25,8 @@ async fn main() -> std::io::Result<()> {
 ```
 
 `FrameworkConfig::from_env()` lit `BIND_ADDRESS` et utilise `127.0.0.1:3000` par défaut. On peut aussi créer la configuration explicitement avec `FrameworkConfig::new("127.0.0.1:3000".parse()?)`. Les routeurs et middlewares restent ceux d’Axum : le framework les assemble sans imposer de structure métier.
+
+Si le port demandé est déjà utilisé, le serveur choisit automatiquement un port libre sur la même adresse IP et indique l’adresse effective dans les logs. Pour conserver une erreur `AddrInUse`, configure `FrameworkConfig::new(address).fallback_to_ephemeral(false)`.
 
 Pour renvoyer une erreur JSON cohérente depuis un handler, retourner `FrameworkError` :
 
@@ -53,10 +55,17 @@ cargo run -p hello_api_example
 
 L’endpoint `GET /` renvoie un message et `GET /health` vérifie que le serveur répond.
 
+L’exemple complet utilise PostgreSQL, Argon2, JWT et le CRUD des tâches :
+
+```bash
+cargo run -p auth_api_example
+```
+
 ## Fonctionnalités
 
 - Inscription et connexion avec mots de passe hachés par Argon2
-- JWT d’accès (15 minutes) et refresh tokens à usage unique (7 jours)
+- JWT d’accès (15 minutes par défaut) et refresh tokens à usage unique (7 jours par défaut)
+- Limitation à 5 tentatives par email sur 15 minutes par défaut
 - Déconnexion par révocation du refresh token
 - Profil utilisateur authentifié
 - CRUD des tâches isolé par utilisateur
@@ -73,6 +82,10 @@ Créer une base PostgreSQL, puis préparer `.env` (ne jamais publier ce fichier)
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/auth_db
 JWT_SECRET=remplacer_par_une_cle_aleatoire_d_au_moins_32_caracteres
 BIND_ADDRESS=127.0.0.1:3000
+ACCESS_TOKEN_TTL_SECONDS=900
+REFRESH_TOKEN_TTL_SECONDS=604800
+LOGIN_MAX_ATTEMPTS=5
+LOGIN_WINDOW_SECONDS=900
 ```
 
 Générer un secret local avec `openssl rand -hex 32`, puis démarrer :
@@ -87,7 +100,9 @@ L’exemple dépend du crate avec `features = ["auth", "swagger"]`. Dans une app
 framework_axum = { version = "0.1", features = ["auth"] }
 ```
 
-La feature `auth` expose les modules `application`, `domain`, `config` et `infrastructure` de l’architecture de référence. Elle ajoute SQLx/PostgreSQL, Argon2, JWT et la validation. Les migrations sont disponibles via `framework_axum::infrastructure::persistence::MIGRATOR.run(&pool).await?`. Sans cette feature, le crate fournit seulement le serveur HTTP générique.
+La feature `auth` expose `framework_axum::auth` : services, ports, adaptateurs PostgreSQL, Argon2/JWT et routes d’authentification. Les durées et la limite de connexion sont réglables par `AuthConfig` ou par `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_SECONDS`, `LOGIN_MAX_ATTEMPTS` et `LOGIN_WINDOW_SECONDS`. Elle ajoute SQLx/PostgreSQL, Argon2, JWT et la validation. Les tables utilisent le préfixe `framework_axum_`, et le journal des migrations est `framework_axum_migrations`. Applique les migrations avec `framework_axum::auth::postgres::migrator().run(&pool).await?`.
+
+`AuthService::new` utilise un limiteur en mémoire, pratique pour une seule instance. L’exemple PostgreSQL utilise `PostgresLoginAttemptRepository`, qui partage le compteur entre instances et stocke seulement une empreinte SHA-256 de l’email.
 
 L’API écoute sur `BIND_ADDRESS` et applique les migrations automatiquement.
 
@@ -105,18 +120,39 @@ Après le démarrage, ouvrir `http://127.0.0.1:3000/swagger-ui` pour explorer et
 | POST | `/auth/refresh` | Public | Renouveler les tokens (`refresh_token`) |
 | POST | `/auth/logout` | Public | Révoquer le refresh token |
 | GET | `/auth/me` | Bearer | Lire son profil |
-| POST | `/tasks` | Bearer | Créer une tâche (`title`, `description?`) |
-| GET | `/tasks` | Bearer | Lister ses tâches |
-| GET | `/tasks/{id}` | Bearer | Lire une tâche |
-| PUT | `/tasks/{id}` | Bearer | Remplacer titre, description et état `done` |
-| DELETE | `/tasks/{id}` | Bearer | Supprimer une tâche |
+| POST | `/tasks` | Bearer | Créer une tâche (exemple uniquement) |
+| GET | `/tasks` | Bearer | Lister ses tâches (exemple uniquement) |
+| GET | `/tasks/{id}` | Bearer | Lire une tâche (exemple uniquement) |
+| PUT | `/tasks/{id}` | Bearer | Modifier une tâche (exemple uniquement) |
+| DELETE | `/tasks/{id}` | Bearer | Supprimer une tâche (exemple uniquement) |
 
 Les routes Bearer attendent `Authorization: Bearer <access_token>`. Les réponses d’erreur sont au format JSON. Une tâche appartenant à un autre utilisateur n’est pas accessible.
 
 ## Architecture du workspace
 
 - `src/framework` : config, serveur et erreurs HTTP réutilisables
-- `src/application`, `src/domain`, `src/infrastructure` : architecture hexagonale de référence sous feature `auth`
+- `src/auth.rs` : façade publique de la feature `auth`
+- `src/application`, `src/domain`, `src/infrastructure` : implémentation interne de l’architecture hexagonale
 - `examples/hello_api` : exemple Axum minimal
 - `examples/auth_api` : démarrage concret de l’API d’authentification
-- `migrations` : schéma PostgreSQL livré avec la feature `auth`
+- `examples/auth_api/src/task` : CRUD réservé à l’application exemple
+- `migrations/auth` : tables namespacées fournies avec la feature `auth`
+
+## Vérifier et tester
+
+```bash
+cargo fmt --all -- --check
+cargo check --workspace
+cargo test -p framework_axum --features auth
+```
+
+Le test PostgreSQL vérifie les migrations, deux inscriptions concurrentes avec le même email et le limiteur partagé entre deux adaptateurs. Il est ignoré par défaut. Lance-le avec une base de test dédiée via `TEST_DATABASE_URL` :
+
+```bash
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/auth_test \
+  cargo test -p framework_axum --features auth --test postgres_auth -- --ignored
+```
+
+Le test crée puis supprime un schéma temporaire aléatoire dans cette base.
+
+Le projet est distribué sous licence MIT ou Apache-2.0. Les textes complets sont dans `LICENSE-MIT` et `LICENSE-APACHE`.

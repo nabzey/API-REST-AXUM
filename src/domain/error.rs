@@ -6,6 +6,8 @@ pub enum DomainError {
     EmailAlreadyUsed,
     #[error("Email ou Mot de passe incorrect")]
     InvalidCredentials,
+    #[error("Trop de tentatives de connexion, réessaie plus tard")]
+    TooManyAttempts,
     #[error("Token invalide ou expiré")]
     InvalidToken,
     #[error("Ressource introuvable")]

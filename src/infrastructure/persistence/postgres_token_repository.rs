@@ -22,7 +22,7 @@ impl TokenRepository for PostgresTokenRepository {
         token_hash: &str,
         expires_at: DateTime<Utc>,
     ) -> Result<(), DomainError> {
-        sqlx::query("INSERT INTO refresh_tokens (token_hash,user_id,expires_at) VALUES ($1,$2,$3)")
+        sqlx::query("INSERT INTO framework_axum_refresh_tokens (token_hash,user_id,expires_at) VALUES ($1,$2,$3)")
             .bind(token_hash)
             .bind(user_id)
             .bind(expires_at)
@@ -37,7 +37,7 @@ impl TokenRepository for PostgresTokenRepository {
             .begin()
             .await
             .map_err(|e| DomainError::Internal(e.to_string()))?;
-        let user_id = sqlx::query_scalar::<_,Uuid>("DELETE FROM refresh_tokens WHERE token_hash=$1 AND expires_at > NOW() RETURNING user_id")
+        let user_id = sqlx::query_scalar::<_,Uuid>("DELETE FROM framework_axum_refresh_tokens WHERE token_hash=$1 AND expires_at > NOW() RETURNING user_id")
             .bind(token_hash).fetch_optional(&mut *tx).await.map_err(|e| DomainError::Internal(e.to_string()))?;
         tx.commit()
             .await

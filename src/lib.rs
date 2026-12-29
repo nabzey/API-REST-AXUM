@@ -4,20 +4,23 @@
 
 pub mod framework;
 
-/// Application d’authentification de référence, activée par la feature `auth`.
 #[cfg(feature = "auth")]
-pub mod application;
+mod application;
 #[cfg(feature = "auth")]
-pub mod config;
+mod config;
 #[cfg(feature = "auth")]
-pub mod domain;
+mod domain;
 #[cfg(feature = "auth")]
-pub mod infrastructure;
+mod infrastructure;
+
+/// Surface publique réduite de l’authentification, activée avec la feature `auth`.
+#[cfg(feature = "auth")]
+pub mod auth;
 
 /// Imports courants pour construire une API Axum avec ce framework.
 pub mod prelude {
-    pub use crate::framework::{Framework, FrameworkConfig, FrameworkError};
     #[cfg(feature = "auth")]
-    pub use crate::{application, config, domain, infrastructure};
+    pub use crate::auth;
+    pub use crate::framework::{Framework, FrameworkConfig, FrameworkError};
     pub use axum::{Json, Router, extract, middleware, response, routing};
 }

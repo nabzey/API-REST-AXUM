@@ -1,7 +1,7 @@
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::{Modify, OpenApi};
 
-use super::{auth_handler, dto, task_handler};
+use super::{auth_handler, dto};
 
 struct BearerSecurity;
 
@@ -31,12 +31,7 @@ impl Modify for BearerSecurity {
         auth_handler::login,
         auth_handler::refresh,
         auth_handler::logout,
-        auth_handler::me,
-        task_handler::create,
-        task_handler::list,
-        task_handler::get,
-        task_handler::update,
-        task_handler::delete
+        auth_handler::me
     ),
     components(
         schemas(
@@ -44,22 +39,18 @@ impl Modify for BearerSecurity {
             dto::LoginRequest,
             dto::RefreshRequest,
             dto::TokenResponse,
-            dto::UserResponse,
-            dto::CreateTaskRequest,
-            dto::UpdateTaskRequest,
-            dto::TaskResponse
+            dto::UserResponse
         )
     ),
     modifiers(&BearerSecurity),
     tags(
         (name = "Santé", description = "État de l’API"),
-        (name = "Authentification", description = "Inscription et gestion des tokens"),
-        (name = "Tâches", description = "CRUD des tâches de l’utilisateur authentifié")
+        (name = "Authentification", description = "Inscription et gestion des tokens")
     ),
     info(
-        title = "API Authentification et tâches",
+        title = "API d’authentification",
         version = "0.1.0",
-        description = "API REST Axum avec authentification JWT et CRUD des tâches."
+        description = "API REST Axum avec authentification JWT."
     )
 )]
 pub struct ApiDoc;

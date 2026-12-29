@@ -1,7 +1,10 @@
-pub mod postgres_task_repository;
+pub mod postgres_login_attempt_repository;
 pub mod postgres_token_repository;
 pub mod postgres_user_repository;
 
-/// Migrations PostgreSQL fournies avec le modèle d’authentification.
-/// Exécuter avec `MIGRATOR.run(&pool).await?` quand la feature `auth` est active.
-pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+/// Construit le migrator PostgreSQL du crate avec sa table d’historique dédiée.
+pub fn migrator() -> sqlx::migrate::Migrator {
+    let mut migrator = sqlx::migrate!("./migrations/auth");
+    migrator.dangerous_set_table_name("framework_axum_migrations");
+    migrator
+}

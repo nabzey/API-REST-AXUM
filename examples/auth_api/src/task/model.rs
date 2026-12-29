@@ -24,11 +24,4 @@ impl Task {
             updated_at: Utc::now(),
         }
     }
-
-    pub fn update(&mut self, title: String, description: Option<String>, done: bool) {
-        self.done = done;
-        self.description = description;
-        self.title = title;
-        self.updated_at = Utc::now();
-    }
 }

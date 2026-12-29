@@ -3,6 +3,9 @@ name = "framework_axum"
 version = "0.1.0"
 edition = "2024"
 description = "Petite base réutilisable pour construire des API Axum"
+license = "MIT OR Apache-2.0"
+documentation = "https://docs.rs/framework_axum"
+repository = "https://github.com/nabzey/API-REST-AXUM"
 
 [workspace]
 members = ["examples/auth_api", "examples/hello_api"]
@@ -20,7 +23,7 @@ auth = [
     "dep:sha2",
     "dep:sqlx",
     "dep:thiserror",
-    "dep:tracing",
+    "tokio/rt",
     "dep:utoipa",
     "dep:uuid",
     "dep:validator",
@@ -31,6 +34,7 @@ axum = "0.8.9"
 dotenvy = "0.15.7"
 serde = { version = "1.0.230", features = ["derive"] }
 tokio = { version = "1.55.1", features = ["net"] }
+tracing = "0.1.45"
 argon2 = { version = "0.6.0", features = ["rand_core"], optional = true }
 async-trait = { version = "0.1.95", optional = true }
 chrono = { version = "0.4.46", features = ["serde"], optional = true }
@@ -39,8 +43,11 @@ serde_json = { version = "1.0.157", optional = true }
 sha2 = { version = "0.11.3", optional = true }
 sqlx = { version = "0.9.1", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "migrate"], optional = true }
 thiserror = { version = "2.0.27", optional = true }
-tracing = { version = "0.1.45", optional = true }
 utoipa = { version = "6.0.0", features = ["chrono", "uuid"], optional = true }
 utoipa-swagger-ui = { version = "10.0.2", features = ["axum"], optional = true }
 uuid = { version = "1.30.0", features = ["v4", "serde"], optional = true }
 validator = { version = "0.21.0", features = ["derive"], optional = true }
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread"] }

@@ -5,7 +5,7 @@ use uuid::Uuid;
 pub struct User {
     pub id: Uuid,
     pub email: String,
-    pub password_hash: String,
+    password_hash: String,
     pub created_at: DateTime<Utc>,
 }
 
@@ -16,6 +16,24 @@ impl User {
             email: email.trim().to_lowercase(),
             password_hash,
             created_at: Utc::now(),
+        }
+    }
+
+    pub fn password_hash(&self) -> &str {
+        &self.password_hash
+    }
+
+    pub(crate) fn from_persisted(
+        id: Uuid,
+        email: String,
+        password_hash: String,
+        created_at: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            id,
+            email,
+            password_hash,
+            created_at,
         }
     }
 }

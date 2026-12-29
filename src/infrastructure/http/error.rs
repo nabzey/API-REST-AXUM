@@ -12,6 +12,10 @@ impl IntoResponse for DomainError {
             DomainError::InvalidCredentials => {
                 (StatusCode::UNAUTHORIZED, "Email ou mot de passe incorrect")
             }
+            DomainError::TooManyAttempts => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "Trop de tentatives de connexion",
+            ),
             DomainError::InvalidToken => (StatusCode::UNAUTHORIZED, "Token invalide ou expiré"),
             DomainError::NotFound => (StatusCode::NOT_FOUND, "Ressource introuvable"),
             DomainError::Validation(ref e) => {

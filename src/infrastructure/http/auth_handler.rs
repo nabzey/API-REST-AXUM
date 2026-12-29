@@ -1,5 +1,7 @@
-use crate::infrastructure::http::{dto::*, router::AppState};
+use crate::application::services::auth_service::AuthService;
+use crate::infrastructure::http::dto::*;
 use axum::{Extension, Json, extract::State};
+use std::sync::Arc;
 use uuid::Uuid;
 use validator::Validate;
 
@@ -15,12 +17,12 @@ use validator::Validate;
     )
 )]
 pub async fn register(
-    State(s): State<AppState>,
+    State(s): State<Arc<AuthService>>,
     Json(b): Json<RegisterRequest>,
 ) -> Result<(axum::http::StatusCode, Json<UserResponse>), crate::domain::error::DomainError> {
     b.validate()
         .map_err(|e| crate::domain::error::DomainError::Validation(e.to_string()))?;
-    let u = s.auth.register(b.email, b.password).await?;
+    let u = s.register(b.email, b.password).await?;
     Ok((
         axum::http::StatusCode::CREATED,
         Json(UserResponse::from(&u)),
@@ -33,14 +35,18 @@ pub async fn register(
     request_body = LoginRequest,
     responses(
         (status = 200, description = "Tokens créés", body = TokenResponse),
-        (status = 401, description = "Identifiants invalides")
+        (status = 401, description = "Identifiants invalides"),
+        (status = 422, description = "Données invalides"),
+        (status = 429, description = "Trop de tentatives")
     )
 )]
 pub async fn login(
-    State(s): State<AppState>,
+    State(s): State<Arc<AuthService>>,
     Json(b): Json<LoginRequest>,
 ) -> Result<Json<TokenResponse>, crate::domain::error::DomainError> {
-    let t = s.auth.login(b.email, b.password).await?;
+    b.validate()
+        .map_err(|e| crate::domain::error::DomainError::Validation(e.to_string()))?;
+    let t = s.login(b.email, b.password).await?;
     Ok(Json(TokenResponse {
         access_token: t.access_token,
         refresh_token: t.refresh_token,
@@ -58,10 +64,12 @@ pub async fn login(
     )
 )]
 pub async fn refresh(
-    State(s): State<AppState>,
+    State(s): State<Arc<AuthService>>,
     Json(b): Json<RefreshRequest>,
 ) -> Result<Json<TokenResponse>, crate::domain::error::DomainError> {
-    let t = s.auth.refresh(&b.refresh_token).await?;
+    b.validate()
+        .map_err(|e| crate::domain::error::DomainError::Validation(e.to_string()))?;
+    let t = s.refresh(&b.refresh_token).await?;
     Ok(Json(TokenResponse {
         access_token: t.access_token,
         refresh_token: t.refresh_token,
@@ -76,10 +84,12 @@ pub async fn refresh(
     responses((status = 204, description = "Refresh token révoqué"))
 )]
 pub async fn logout(
-    State(s): State<AppState>,
+    State(s): State<Arc<AuthService>>,
     Json(b): Json<RefreshRequest>,
 ) -> Result<axum::http::StatusCode, crate::domain::error::DomainError> {
-    s.auth.logout(&b.refresh_token).await?;
+    b.validate()
+        .map_err(|e| crate::domain::error::DomainError::Validation(e.to_string()))?;
+    s.logout(&b.refresh_token).await?;
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 #[utoipa::path(
@@ -93,14 +103,9 @@ pub async fn logout(
     )
 )]
 pub async fn me(
-    State(s): State<AppState>,
+    State(s): State<Arc<AuthService>>,
     Extension(id): Extension<Uuid>,
 ) -> Result<Json<UserResponse>, crate::domain::error::DomainError> {
-    let u = s
-        .auth
-        .users
-        .find_by_id(id)
-        .await?
-        .ok_or(crate::domain::error::DomainError::NotFound)?;
+    let u = s.get_user(id).await?;
     Ok(Json(UserResponse::from(&u)))
 }

@@ -8,3 +8,4 @@ publish = false
 axum = "0.8.9"
 framework_axum = { path = "../.." }
 tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread"] }
+tracing-subscriber = "0.3.24"

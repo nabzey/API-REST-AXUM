@@ -48,12 +48,54 @@ impl Framework {
 
     /// Démarre l’écoute HTTP sur l’adresse configurée.
     pub async fn serve(self) -> io::Result<()> {
-        let listener = TcpListener::bind(self.config.bind_address).await?;
+        let listener = bind_listener(&self.config).await?;
+        let address = listener.local_addr()?;
+        tracing::info!(%address, "Serveur HTTP démarré");
         self.serve_listener(listener).await
     }
 
     /// Démarre le serveur sur un listener fourni (utile pour tests et intégrations).
     pub async fn serve_listener(self, listener: TcpListener) -> io::Result<()> {
         axum::serve(listener, self.router).await
+    }
+}
+
+async fn bind_listener(config: &FrameworkConfig) -> io::Result<TcpListener> {
+    match TcpListener::bind(config.bind_address).await {
+        Ok(listener) => Ok(listener),
+        Err(error) if error.kind() == io::ErrorKind::AddrInUse && config.fallback_to_ephemeral => {
+            TcpListener::bind(std::net::SocketAddr::new(config.bind_address.ip(), 0)).await
+        }
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bind_listener;
+    use crate::framework::FrameworkConfig;
+    use std::net::SocketAddr;
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn uses_an_ephemeral_port_when_the_requested_port_is_taken() {
+        let occupied = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = occupied.local_addr().unwrap();
+        let config = FrameworkConfig::new(address);
+
+        let listener = bind_listener(&config).await.unwrap();
+        assert_eq!(listener.local_addr().unwrap().ip(), address.ip());
+        assert_ne!(listener.local_addr().unwrap().port(), address.port());
+    }
+
+    #[tokio::test]
+    async fn can_disable_the_ephemeral_port_fallback() {
+        let occupied = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = occupied.local_addr().unwrap();
+        let config = FrameworkConfig::new(SocketAddr::new(address.ip(), address.port()))
+            .fallback_to_ephemeral(false);
+
+        let error = bind_listener(&config).await.unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
     }
 }
