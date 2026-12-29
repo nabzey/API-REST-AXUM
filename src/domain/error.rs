@@ -2,14 +2,16 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum DomainError {
-    #[error("Cet Email est deja utilise ")]
-    EmailAlredyExists,
+    #[error("Cet email est déjà utilisé")]
+    EmailAlreadyUsed,
     #[error("Email ou Mot de passe incorrect")]
     InvalidCredentials,
     #[error("Token invalide ou expiré")]
     InvalidToken,
-    #[error("Ressource intouvable")]
-    ResourceNotFound,
+    #[error("Ressource introuvable")]
+    NotFound,
+    #[error("Données invalides : {0}")]
+    Validation(String),
     #[error("Erreur interne : {0}")]
     Internal(String),
 }

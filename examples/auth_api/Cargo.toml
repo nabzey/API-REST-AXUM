@@ -1,0 +1,13 @@
+[package]
+name = "auth_api_example"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+framework_axum = { path = "../..", features = ["auth", "swagger"] }
+sqlx = { version = "0.9.1", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "migrate"] }
+tokio = { version = "1.55.1", features = ["full"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
+utoipa = { version = "6.0.0", features = ["chrono", "uuid"] }

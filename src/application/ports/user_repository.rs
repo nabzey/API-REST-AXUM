@@ -1,14 +1,11 @@
-use crate::domain::user::User;
 use async_trait::async_trait;
+use uuid::Uuid;
 
-use create::domain::{error::DomainError, user::User};
-use std::option::Option;
+use crate::domain::{error::DomainError, user::User};
 
 #[async_trait]
 pub trait UserRepository: Send + Sync {
-    async fn create(&self, task: Task) -> Result<(), DomainError>;
-    async fn find_by_id(&self, id: Uuid, user_id: Uuid) -> Result<Option<Task>, DomainError>;
-    async fn find_all(&self, user_id: Uuid) -> Result<Vec<Task>, DomainError>;
-    async fn update(&self, task: Task, user_id: Uuid) -> Result<(), DomainError>;
-    async fn delete(&self, id: Uuid, user_id: Uuid) -> Result<(), DomainError>;
+    async fn create(&self, user: &User) -> Result<(), DomainError>;
+    async fn find_by_email(&self, email: &str) -> Result<Option<User>, DomainError>;
+    async fn find_by_id(&self, id: Uuid) -> Result<Option<User>, DomainError>;
 }

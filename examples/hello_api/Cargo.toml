@@ -1,0 +1,10 @@
+[package]
+name = "hello_api_example"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+axum = "0.8.9"
+framework_axum = { path = "../.." }
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread"] }
